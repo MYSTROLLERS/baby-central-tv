@@ -34,8 +34,7 @@ COUNT = 27  # births shown in the rotation (3 pages x 9 per page)
 YEAR = "2026"  # Mike's rule (2026-10-22): the board shows THIS YEAR only.
                # Counts, rotation and totals all come from births dated YEAR.
 
-CRIB_URL = "https://cdn.shoplightspeed.com/shops/608968/files/77911785/img-7206.jpg"
-BOTTLE_URL = "https://cdn.shoplightspeed.com/shops/608968/files/77911789/img-7207.jpg"
+LOGO_URL = "logo.png"  # real Baby Central logo, shipped in this repo
 
 def main():
     with open(os.path.join(HIDDEN, "all_births.json")) as f:
@@ -73,7 +72,7 @@ def main():
         date_str = ''
         if b['date']:
             y, m, d = b['date'].split('-')
-            date_str = f"{int(m)}/{int(d)}/{y}"
+            date_str = f"{int(m):02d}/{int(d):02d}/{y}"
         is_boy = b['gender'] in ('Boy', 'Twin Boys')
         if b['gender'] == 'Twins Boy and Girl':
             label = "Twins! Boy & Girl"
@@ -105,38 +104,51 @@ def main():
 <title>Baby Central Babies</title>
 <style>
 *{{margin:0;padding:0;box-sizing:border-box}}
-body{{font-family:Arial,Helvetica,sans-serif;background:#fff;color:#333;min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:25px 20px}}
-.header{{display:flex;align-items:center;justify-content:center;gap:30px;margin-bottom:15px}}
-.header img{{height:90px}}
-.header h1{{color:#d63384;font-size:36px;text-align:center}}
-.header .yr{{color:#d63384;font-size:30px;font-weight:bold;text-align:center;letter-spacing:3px}}
-.header p{{color:#666;font-size:16px;text-align:center;margin-top:6px}}
-.counts{{font-size:22px;font-weight:bold;margin-bottom:20px}}
-.counts .b{{color:#4a9fe0}} .counts .g{{color:#e86a9e}}
-#grid{{display:grid;grid-template-columns:repeat(3,1fr);gap:15px;width:min(1050px,95vw);transition:opacity .5s}}
-.card{{border-radius:12px;padding:20px 12px;text-align:center;box-shadow:0 6px 20px rgba(0,0,0,.1);min-height:140px;display:flex;flex-direction:column;justify-content:center}}
-.card.boy{{background:#d9ecff;border:3px solid #7cc0ff}}
-.card.girl{{background:#ffe0ec;border:3px solid #ff9ec7}}
-.card.twins{{background:linear-gradient(135deg,#d9ecff 50%,#ffe0ec 50%);border:3px solid #b48ce0}}
+body{{font-family:Arial,Helvetica,sans-serif;color:#333;min-height:100vh;
+ background:repeating-linear-gradient(90deg,#f06eb4 0 90px,#a0d0f0 90px 180px,#b0e090 180px 270px,#f2d06b 270px 360px);
+ display:flex;align-items:stretch;justify-content:center;padding:26px}}
+.panel{{background:#fff;border-radius:28px;flex:1;max-width:1500px;display:flex;flex-direction:column;align-items:center;
+ padding:30px 44px 22px;box-shadow:0 18px 50px rgba(0,0,0,.25)}}
+.header{{display:flex;align-items:center;justify-content:center;gap:34px}}
+.header img{{height:92px;border-radius:16px}}
+.yr{{color:#d63384;font-size:30px;font-weight:bold;text-align:center;letter-spacing:6px}}
+h1{{color:#402050;font-size:52px;text-align:center;line-height:1.05}}
+.sub{{color:#666;font-size:19px;text-align:center;margin-top:8px}}
+.stripebar{{height:14px;width:100%;border-radius:7px;margin:20px 0 16px;
+ background:linear-gradient(90deg,#f06eb4 0 25%,#a0d0f0 25% 50%,#b0e090 50% 75%,#f2d06b 75% 100%)}}
+.counts{{font-size:27px;font-weight:bold;margin-bottom:18px}}
+.counts .b{{color:#2a80b8}}.counts .g{{color:#d63384}}
+#grid{{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;width:100%;transition:opacity .5s}}
+.card{{position:relative;border-radius:18px;padding:30px 14px 20px;text-align:center;overflow:hidden;
+ box-shadow:0 6px 18px rgba(0,0,0,.10);min-height:150px;display:flex;flex-direction:column;justify-content:center}}
+.card:before{{content:"";position:absolute;top:0;left:0;right:0;height:12px}}
+.card.c0:before{{background:#f06eb4}}.card.c1:before{{background:#7cc0ff}}
+.card.c2:before{{background:#8fd16a}}.card.c3:before{{background:#f2d06b}}
+.card.boy{{background:#e3f1ff;border:3px solid #7cc0ff}}
+.card.girl{{background:#ffe6f2;border:3px solid #ff9ec7}}
+.card.twins{{background:linear-gradient(135deg,#e3f1ff 50%,#ffe6f2 50%);border:3px solid #b48ce0}}
 .card.twins .label{{color:#8e5bb5}}
-.card .names{{font-size:19px;font-weight:bold;margin-bottom:6px}}
-.card .label{{font-size:16px;font-weight:bold}}
-.card.boy .label{{color:#4a9fe0}} .card.girl .label{{color:#e86a9e}}
-.card .date{{color:#999;font-size:14px;margin-top:8px}}
-#counter{{color:#aaa;font-size:14px;margin-top:20px}}
-.footer{{color:#999;font-size:13px;margin-top:12px}}
+.card .names{{font-size:23px;font-weight:bold;color:#402050;margin-bottom:7px}}
+.card .label{{font-size:20px;font-weight:bold}}
+.card.boy .label{{color:#2a80b8}}.card.girl .label{{color:#d63384}}
+.card .date{{color:#888;font-size:17px;margin-top:9px;letter-spacing:1px}}
+#counter{{color:#aaa;font-size:16px;margin-top:18px}}
+.footer{{color:#999;font-size:15px;margin-top:8px}}
 </style>
 </head>
 <body>
+<div class="panel">
 <div class="header">
-<img src="{CRIB_URL}" alt="Baby crib">
-<div><div class="yr">{YEAR}</div><h1>Baby Central Babies</h1><p>Celebrating the newest arrivals from our Baby Central family.<br>Mazel Tov to all the proud parents!</p></div>
-<img src="{BOTTLE_URL}" alt="Baby bottle">
+<img src="{LOGO_URL}" alt="Baby Central">
+<div><div class="yr">{YEAR}</div><h1>Baby Central Babies</h1><p class="sub">Celebrating the newest arrivals from our Baby Central family.<br>Mazel Tov to all the proud parents!</p></div>
+<img src="{LOGO_URL}" alt="Baby Central">
 </div>
+<div class="stripebar"></div>
 <div class="counts"><span class="b">&hearts; <span id="boysN">{boys}</span> Boys</span> &nbsp;|&nbsp; <span class="g">&hearts; <span id="girlsN">{girls}</span> Girls</span></div>
 <div id="grid"></div>
 <div id="counter"></div>
 <div class="footer" id="foot">Showing the {len(recent)} most recent of {len(scoped)} total arrivals in {YEAR} &bull; Updated twice daily</div>
+</div>
 <script>
 var births=[{js_data}];
 var baseBoys={boys},baseGirls={girls},baseTotal={len(scoped)},YEAR="{YEAR}";
@@ -151,7 +163,7 @@ function show(){{
     var html='';
     for(var k=0;k<PER_PAGE;k++){{
       var b=births[(page*PER_PAGE+k)%births.length];
-      html+='<div class="card '+(b.cls||(b.boy?'boy':'girl'))+'"><div class="names">'+b.names+'</div><div class="label">'+b.label+'</div><div class="date">'+b.date+'</div></div>';
+      html+='<div class="card '+(b.cls||(b.boy?'boy':'girl'))+' c'+(k%4)+'"><div class="names">'+b.names+'</div><div class="label">'+b.label+'</div><div class="date">'+b.date+'</div></div>';
     }}
     g.innerHTML=html;
     document.getElementById('counter').textContent='Page '+(page+1)+' of '+pages;
@@ -178,7 +190,7 @@ function refreshApproved(){{
         :b.gender==='Twins'?'Twins!':isBoy?"It's a Boy!":"It's a Girl!";
       var cls=isBoy?'boy':(b.gender==='Twins Boy and Girl'||b.gender==='Twins')?'twins':'girl';
       if(isBoy)bN++;else gN++;
-      add.push({{names:escH(b.names),label:label,date:(+p[1])+'/'+(+p[2])+'/'+p[0],
+      add.push({{names:escH(b.names),label:label,date:p[1]+'/'+p[2]+'/'+p[0],
         iso:b.date,boy:isBoy,cls:cls}});
     }});
     if(!add.length)return;
