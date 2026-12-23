@@ -4,7 +4,28 @@ Generate the Baby Central TV display index.html for GitHub Pages.
 Auto-cycling JavaScript slideshow, no sign-in required.
 Writes: ~/workspace/baby-central-babies/tv-site/index.html
 """
-import json, os
+import json, os, re, urllib.request
+
+# Babies TV (Mike Dec 22 2026): staff-approved birth-form babies merge
+# into the Dimples list. Public feed = names/kind/date only.
+TV_FEED = "https://sywoefzcfpeazlfdgltk.supabase.co/functions/v1/gift-money"
+
+def norm_names(s):
+    return re.sub(r"[^a-z0-9]+", "", (s or "").lower())
+
+def fetch_approved_babies():
+    try:
+        req = urllib.request.Request(
+            TV_FEED, data=json.dumps({"action": "tv-babies"}).encode(),
+            headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=10) as r:
+            d = json.load(r)
+        babies = d.get("babies") or []
+        print(f"Approved birth babies from feed: {len(babies)}")
+        return babies
+    except Exception as e:  # board must never break on feed trouble
+        print(f"WARNING tv-babies feed failed ({e}); Dimples list only")
+        return []
 
 WORKSPACE = os.path.expanduser("~/workspace/baby-central-babies")
 HIDDEN = os.path.join(WORKSPACE, "hidden_files")
@@ -24,6 +45,15 @@ def main():
     # entries can be assigned to a year; undated sheet entries are excluded.
     scoped = [b for b in all_births if (b['date'] or '').startswith(YEAR)]
 
+    # Merge staff-approved birth babies (dedupe by parents' names vs the
+    # Dimples list for this year, so a baby on both lists shows once).
+    seen = {norm_names(b['names']) for b in scoped}
+    for b in fetch_approved_babies():
+        if (b.get('date') or '').startswith(YEAR) and norm_names(b.get('names')) not in seen:
+            scoped.append({'names': b['names'], 'gender': b['gender'],
+                           'date': b['date'], 'post_id': 'birth-form'})
+            seen.add(norm_names(b['names']))
+
     # Order by date, newest first (Mike's rule, 2026-10-22). Same-date
     # entries keep their sheet order.
     ordered = sorted(
@@ -33,8 +63,8 @@ def main():
     )
     ordered = [b for _, b in ordered]
     recent = ordered[:COUNT]
-    boys = sum(1 for b in scoped if b['gender'] == 'Boy')
-    girls = sum(1 for b in scoped if b['gender'] in ('Girl', 'Twin Girls', 'Twins Boy and Girl'))
+    boys = sum(1 for b in scoped if b['gender'] in ('Boy', 'Twin Boys'))
+    girls = sum(1 for b in scoped if b['gender'] in ('Girl', 'Twin Girls', 'Twins Boy and Girl', 'Twins'))
 
     # Build JS data array - use double quotes for JS strings, escape properly
     js_items = []
@@ -44,21 +74,28 @@ def main():
         if b['date']:
             y, m, d = b['date'].split('-')
             date_str = f"{int(m)}/{int(d)}/{y}"
-        is_boy = b['gender'] == 'Boy'
+        is_boy = b['gender'] in ('Boy', 'Twin Boys')
         if b['gender'] == 'Twins Boy and Girl':
             label = "Twins! Boy & Girl"
         elif b['gender'] == 'Twin Girls':
             label = "Twin Girls!"
+        elif b['gender'] == 'Twin Boys':
+            label = "Twin Boys!"
+        elif b['gender'] == 'Twins':
+            label = "Twins!"
         elif is_boy:
             label = "It's a Boy!"
         else:
             label = "It's a Girl!"
-        cls = 'boy' if is_boy else ('twins' if b['gender'] == 'Twins Boy and Girl' else 'girl')
+        cls = 'boy' if is_boy else ('twins' if b['gender'] in ('Twins Boy and Girl', 'Twins') else 'girl')
         label = label.replace("'", "\\'")
         js_items.append(
-            f'{{names:"{names}",label:"{label}",date:"{date_str}",boy:{str(is_boy).lower()},cls:"{cls}"}}'
+            f'{{names:"{names}",label:"{label}",date:"{date_str}",iso:"{b["date"] or ""}",boy:{str(is_boy).lower()},cls:"{cls}"}}'
         )
     js_data = ",\n".join(js_items)
+    # Normalized names already counted (Dimples + merged) so the live
+    # in-page feed merge never double-counts or double-shows a baby.
+    scoped_names_js = json.dumps(sorted(seen))
 
     html = f"""<!DOCTYPE html>
 <html lang="en">
@@ -96,12 +133,14 @@ body{{font-family:Arial,Helvetica,sans-serif;background:#fff;color:#333;min-heig
 <div><div class="yr">{YEAR}</div><h1>Baby Central Babies</h1><p>Celebrating the newest arrivals from our Baby Central family.<br>Mazel Tov to all the proud parents!</p></div>
 <img src="{BOTTLE_URL}" alt="Baby bottle">
 </div>
-<div class="counts"><span class="b">&hearts; {boys} Boys</span> &nbsp;|&nbsp; <span class="g">&hearts; {girls} Girls</span></div>
+<div class="counts"><span class="b">&hearts; <span id="boysN">{boys}</span> Boys</span> &nbsp;|&nbsp; <span class="g">&hearts; <span id="girlsN">{girls}</span> Girls</span></div>
 <div id="grid"></div>
 <div id="counter"></div>
-<div class="footer">Showing the {len(recent)} most recent of {len(scoped)} total arrivals in {YEAR} &bull; Updated twice daily</div>
+<div class="footer" id="foot">Showing the {len(recent)} most recent of {len(scoped)} total arrivals in {YEAR} &bull; Updated twice daily</div>
 <script>
 var births=[{js_data}];
+var baseBoys={boys},baseGirls={girls},baseTotal={len(scoped)},YEAR="{YEAR}";
+var seenNames={{}},liveBoys=0,liveGirls=0,liveAdded=0;{scoped_names_js}.forEach(function(n){{seenNames[n]=1;}});
 var PER_PAGE=9;
 var page=0;
 var pages=Math.ceil(births.length/PER_PAGE);
@@ -121,6 +160,39 @@ function show(){{
   page=(page+1)%pages;
 }}
 show();setInterval(show,10000);
+// Babies TV live merge: staff tap Show on TV -> baby joins this board
+// within a minute, no waiting for the twice-daily Dimples rebuild.
+function escH(s){{return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}}
+function normN(s){{return String(s||'').toLowerCase().replace(/[^a-z0-9]+/g,'');}}
+function refreshApproved(){{
+  fetch("{TV_FEED}",{{method:"POST",headers:{{"Content-Type":"application/json"}},
+    body:JSON.stringify({{action:"tv-babies"}})}})
+  .then(function(r){{return r.json();}}).then(function(d){{
+    var add=[],bN=0,gN=0;
+    (d.babies||[]).forEach(function(b){{
+      if(!b.date||b.date.indexOf(YEAR)!==0||seenNames[normN(b.names)])return;
+      seenNames[normN(b.names)]=1;
+      var p=b.date.split('-'),isBoy=(b.gender==='Boy'||b.gender==='Twin Boys');
+      var label=b.gender==='Twins Boy and Girl'?'Twins! Boy & Girl'
+        :b.gender==='Twin Girls'?'Twin Girls!':b.gender==='Twin Boys'?'Twin Boys!'
+        :b.gender==='Twins'?'Twins!':isBoy?"It's a Boy!":"It's a Girl!";
+      var cls=isBoy?'boy':(b.gender==='Twins Boy and Girl'||b.gender==='Twins')?'twins':'girl';
+      if(isBoy)bN++;else gN++;
+      add.push({{names:escH(b.names),label:label,date:(+p[1])+'/'+(+p[2])+'/'+p[0],
+        iso:b.date,boy:isBoy,cls:cls}});
+    }});
+    if(!add.length)return;
+    births=births.concat(add).sort(function(a,b){{return (b.iso||'')<(a.iso||'')?-1:1;}}).slice(0,27);
+    pages=Math.ceil(births.length/PER_PAGE);page=0;
+    liveBoys+=bN;liveGirls+=gN;liveAdded+=add.length;
+    document.getElementById('boysN').textContent=baseBoys+liveBoys;
+    document.getElementById('girlsN').textContent=baseGirls+liveGirls;
+    document.getElementById('foot').textContent='Showing the '+births.length+
+      ' most recent of '+(baseTotal+liveAdded)+' total arrivals in '+YEAR+' • Updated twice daily';
+    show();
+  }}).catch(function(){{}});
+}}
+refreshApproved();setInterval(refreshApproved,60000);
 setTimeout(function(){{location.replace(location.pathname+'?v='+Date.now());}},900000);
 </script>
 </body>
